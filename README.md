@@ -65,6 +65,8 @@ Ask Claude, e.g. *"use efficient-claude to index these repos"*. It copies `templ
 
 Each step is one command in `investigation/`: `python run.py build | probe | g001 | all | merge | status` (`python run.py` lists them).
 
+> **Warning: parallel runs spend tokens per session.** Every session (job type × file group) is a separate `claude -p` call that pays its own system prompt and input, and up to 20 run at once. A bad prompt or setting is paid for once per session, not once in total. Test first: run `probe` and `g001`, check the reply and its cost in `status`, and only then run `all`.
+
 - Model and effort change only after you approve it: `python run.py all --model … --effort …`.
 - Windows: if `probe` fails with an npm `claude.cmd`, set `CLAUDE_BIN` to a native `claude.exe`.
 - Usage is billed to the logged-in Claude account.
