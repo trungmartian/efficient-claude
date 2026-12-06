@@ -42,6 +42,8 @@ git clone https://github.com/trungmartian/efficient-claude ~/.claude/skills/effi
 ```
 One project only: clone into `<project>/.claude/skills/efficient-claude`. Restart Claude Code.
 
+Updates: on GitHub choose **Watch → Custom → Releases** to get an email for each new release, then `git pull` in the skill folder.
+
 ## Set up your task
 The prompts ship empty. In your copy of `template/`:
 
