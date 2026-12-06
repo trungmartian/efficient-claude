@@ -27,6 +27,10 @@ PDF or Word files: convert them first, depending on what you need. 1) Extract th
 
 Many pages (books, long PDFs): save one file per page (`page-001.txt` or `page-001.png`; files are read in natural order) so `build` spreads them over many jobs, a few dozen pages each: `GROUP_FILES`/`GROUP_BYTES` for text (default 30 files / 100 KB), `IMAGE_GROUP_FILES` for images (default 20). `build` prints the largest estimated prompt and warns about any job over `PROMPT_TOKENS_MAX` (100k); after `g001`, `status` shows the real input tokens. Over the limit: lower those settings, delete `jobs/`, rebuild.
 
+Job size has two modes:
+- **Default** (a general setup): `python run.py build` uses `GROUP_FILES`/`GROUP_BYTES`/`IMAGE_GROUP_FILES` from `build_jobs.py`.
+- **Your own**: put as much into one job as you want, e.g. `python run.py build --files 80 --bytes 300000 --images 50`; `0` = no limit (`--files 0 --bytes 0 --images 0`: one job per folder for text, one for images). A job closes at whichever limit it hits first. The sizes are saved in `jobs/sizes.json` and reused by a plain `build`; to change them after some replies are accepted, delete `jobs/` first. API limits still apply (image bytes per request, the model's output limit).
+
 ## Requirements
 - Claude Code CLI on PATH, logged in, version 2.1.335 or newer (`claude --version`).
 - Python 3.8+, standard library only.

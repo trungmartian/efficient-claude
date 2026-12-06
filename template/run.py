@@ -1,6 +1,7 @@
 """One short command per pipeline step: python run.py <step> [extra args]
 
-  build           build_jobs.py: scan corpus, write jobs/ (then read jobs/g001/prompt.txt)
+  build           build_jobs.py: scan corpus, write jobs/ (then read jobs/g001/prompt.txt);
+                  your own job size: --files N --bytes N --images N (0 = no limit)
   probe           dispatch.py --probe: CLI version + baseline input tokens
   g001 [g002 ..]  dispatch only those groups (every job type; --type <name> for one)
   all             dispatch every session not done yet; output also saved to dispatch.out

@@ -1,6 +1,14 @@
 """Pack the corpus into one job folder per agent. Runs no agent.
 
-    python run.py build
+    python run.py build                                   # default job sizes (below)
+    python run.py build --files 80 --bytes 300000 --images 50   # your own sizes; 0 = no limit
+
+Two modes. Default: GROUP_FILES / GROUP_BYTES / IMAGE_GROUP_FILES below, a general setup.
+Your own: --files (text files or pages per job), --bytes (text bytes per job; longer files are
+sliced to that size, 0 = whole files) and --images (images per job) pack as much into one job
+as you want. The sizes are saved in jobs/sizes.json and reused by a plain rebuild; a different
+size while some reply is accepted stops the build (delete jobs/ first). API limits still apply:
+image jobs stop at IMAGE_GROUP_BYTES, and the reply must fit the model's output limit.
 
 Every in-scope file under REPOS is packed into groups by size (files over PART_BYTES cut into
 slices at blank lines). The prompts are not part of the job. Every prompts/jobs/<type>.txt
@@ -16,6 +24,7 @@ jobs/gNNN/        prompt.txt: file list + every file's full text inline; prompt.
                   A group with any accepted reply is kept on rebuild.
 """
 
+import argparse
 import base64
 import csv
 import json
@@ -249,7 +258,45 @@ def write_csv(path, fields, rows):
         w.writerows(rows)
 
 
+def set_sizes(argv=None):
+    """Job sizes for this build: the flags, else the saved jobs/sizes.json, else the defaults.
+    A new size wipes jobs/ when no reply is accepted yet; otherwise it stops the build."""
+    global GROUP_FILES, GROUP_BYTES, PART_BYTES, IMAGE_GROUP_FILES
+    ap = argparse.ArgumentParser(prog="run.py build", description="Pack the corpus into jobs.")
+    ap.add_argument("--files", type=int, help=f"text files/pages per job (default {GROUP_FILES}; 0 = no limit)")
+    ap.add_argument("--bytes", type=int, help=f"text bytes per job, also the slice size (default {GROUP_BYTES}; 0 = no limit)")
+    ap.add_argument("--images", type=int, help=f"images per job (default {IMAGE_GROUP_FILES}; 0 = no limit)")
+    a = ap.parse_args(argv)
+    path = JOBS / "sizes.json"
+    saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    defaults = {"files": GROUP_FILES, "bytes": GROUP_BYTES, "part": PART_BYTES, "images": IMAGE_GROUP_FILES}
+    before = saved or defaults  # jobs/ from before sizes.json: built with the defaults
+    flags = {k: v for k, v in (("files", a.files), ("bytes", a.bytes), ("images", a.images)) if v is not None}
+    if any(v < 0 for v in flags.values()):
+        raise SystemExit("sizes must be 0 (no limit) or more")
+    if flags:
+        sizes = {**before, **flags}
+        if "bytes" in flags:
+            sizes["part"] = flags["bytes"]
+    else:
+        sizes = before
+    if saved and not flags:
+        print(f"using saved job sizes from jobs/sizes.json: {saved} (delete jobs/ to go back to the defaults)")
+    if before != sizes and JOBS.exists():
+        if any(JOBS.glob("g*/*/done")):
+            raise SystemExit(f"job sizes changed ({before} -> {sizes}) but some replies are accepted: "
+                             "group numbers would point at the wrong files. Delete jobs/ (or merge first), then rebuild.")
+        shutil.rmtree(JOBS)
+    JOBS.mkdir(exist_ok=True)
+    path.write_text(json.dumps(sizes), encoding="utf-8")
+    unlimited = float("inf")
+    GROUP_FILES, GROUP_BYTES = sizes["files"] or unlimited, sizes["bytes"] or unlimited
+    PART_BYTES, IMAGE_GROUP_FILES = sizes["part"] or unlimited, sizes["images"] or unlimited
+    return sizes
+
+
 def main():
+    sizes = set_sizes()
     require_system()
     jobs = group(scan()) or [{"items": []}]  # no files: one empty group, each type runs once
     number(jobs)
@@ -261,15 +308,16 @@ def main():
     text_bytes = sum(it["bytes"] for it in items if not it.get("image"))
     print(f"{len(jobs)} groups: {len(items) - images} text files/slices ({text_bytes/1e6:.1f} MB), {images} images, "
           f"{made} group folders written (groups with accepted replies are kept); "
-          f"job types: {', '.join(job_types())}")
+          f"job types: {', '.join(job_types())}; per job (0 = no limit): {sizes['files']} text files, "
+          f"{sizes['bytes']:,} text bytes, {sizes['images']} images")
     est = {job["group"]: est_tokens(job) for job in jobs}
     top = max(est, key=est.get)
     print(f"largest estimated prompt: ~{est[top]:,} tokens ({top}); limit PROMPT_TOKENS_MAX = {PROMPT_TOKENS_MAX:,}")
     over = [g for g in est if est[g] > PROMPT_TOKENS_MAX]
     if over:
         print(f"WARNING: {len(over)} groups estimated over the limit ({' '.join(over[:20])}"
-              f"{' ...' if len(over) > 20 else ''}): lower GROUP_BYTES / GROUP_FILES / IMAGE_GROUP_FILES, "
-              "delete jobs/ and rebuild")
+              f"{' ...' if len(over) > 20 else ''}): that is fine if you meant it; else rebuild "
+              "with smaller --files / --bytes / --images (delete jobs/ first if replies are accepted)")
 
 
 if __name__ == "__main__":
