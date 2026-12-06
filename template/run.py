@@ -6,7 +6,7 @@
   g001 [g002 ..]  dispatch only those groups (every job type; --type <name> for one)
   all             dispatch every session not done yet; output also saved to dispatch.out
   merge           merge.py: join accepted replies into output/<type><ext>
-  status          groups done per job type, every rejected reply, runs over PROMPT_TOKENS_MAX
+  status          groups done per job type, every rejected reply, largest real input tokens
 
 Extra args go to dispatch.py, e.g. --parallel 5, --cache (prompt cache on: only for jobs that take
 more than one turn), --model/--effort (only with the user's OK).
@@ -49,16 +49,10 @@ def status():
     print(f"{len(rows)} runs logged, ${sum(r.get('cost') or 0 for r in rows):.4f}, {len(bad)} rejected")
     for r in bad:
         print(f"  {r.get('label')}: {r['why']}")
-    from build_jobs import PROMPT_TOKENS_MAX
-    if rows:
+    if rows:  # real numbers from finished runs, for information only
         top = max(rows, key=lambda r: r.get("input") or 0)
-        print(f"largest input: {top.get('input') or 0:,} tokens ({top.get('label')}); "
-              f"limit PROMPT_TOKENS_MAX = {PROMPT_TOKENS_MAX:,}")
-    over = [r for r in rows if (r.get("input") or 0) > PROMPT_TOKENS_MAX]
-    if over:
-        print(f"WARNING: {len(over)} runs over the limit: make jobs smaller (fewer pages per job)")
-        for r in over[:20]:
-            print(f"  {r.get('label')}: {r['input']:,} tokens")
+        over = sum((r.get("input") or 0) > 100_000 for r in rows)
+        print(f"largest input: {top.get('input') or 0:,} tokens ({top.get('label')}); runs over 100k tokens: {over}")
     return 0
 
 

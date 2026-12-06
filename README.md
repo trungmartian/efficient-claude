@@ -25,7 +25,7 @@ Packs a folder of files (repos, docs, a book, images) into groups, inlines each 
 
 PDF or Word files: convert them first, depending on what you need. 1) Extract the text and send that (cheapest; layout is lost). 2) Rasterize each page to an image and send the images (keeps tables, figures and scans; costs more).
 
-Many pages (books, long PDFs): save one file per page (`page-001.txt` or `page-001.png`; files are read in natural order) so `build` spreads them over many jobs, a few dozen pages each: `GROUP_FILES`/`GROUP_BYTES` for text (default 30 files / 100 KB), `IMAGE_GROUP_FILES` for images (default 20). `build` prints the largest estimated prompt and warns about any job over `PROMPT_TOKENS_MAX` (100k); after `g001`, `status` shows the real input tokens. Over the limit: lower those settings, delete `jobs/`, rebuild.
+Many pages (books, long PDFs): save one file per page (`page-001.txt` or `page-001.png`; files are read in natural order) so `build` spreads them over many jobs, a few dozen pages each: `GROUP_FILES`/`GROUP_BYTES` for text (default 30 files / 100 KB), `IMAGE_GROUP_FILES` for images (default 20). Optional: after a run, `status` shows the largest real input in tokens.
 
 Job size has two modes:
 - **Default** (a general setup): `python run.py build` uses `GROUP_FILES`/`GROUP_BYTES`/`IMAGE_GROUP_FILES` from `build_jobs.py`.
@@ -49,7 +49,7 @@ The prompts ship empty. In your copy of `template/`:
 |---|---|
 | Task + exact reply format, glossary (required) | `prompts/system.txt` |
 | Job types (optional): each runs on every file group, joined with `system.txt` | `prompts/jobs/<type>.txt` |
-| Reply file extension, optional reply check, job size (pages per job) | `OUT_EXT`, `check_reply()`, `GROUP_BYTES`/`GROUP_FILES`/`PART_BYTES`/`IMAGE_GROUP_FILES`, `PROMPT_TOKENS_MAX` in `build_jobs.py` |
+| Reply file extension, optional reply check, job size (pages per job) | `OUT_EXT`, `check_reply()`, `GROUP_BYTES`/`GROUP_FILES`/`PART_BYTES`/`IMAGE_GROUP_FILES` in `build_jobs.py` |
 
 Example (translating a book):
 ```
