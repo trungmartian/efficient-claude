@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use or adapt this project, please credit it as below."
+title: "efficient-claude"
+type: software
+authors:
+  - alias: "trungmartian"
+repository-code: "https://github.com/trungmartian/efficient-claude"
+url: "https://github.com/trungmartian/efficient-claude"
+license: MIT
+date-released: "2026-12-06"

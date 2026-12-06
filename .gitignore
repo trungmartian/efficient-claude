@@ -1,0 +1,10 @@
+CLAUDE.md
+progress*.md
+.venv/
+__pycache__/
+# runtime output when the template is run in place
+template/jobs/
+template/output/
+template/probe/
+template/log.jsonl
+template/dispatch.out
