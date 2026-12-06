@@ -27,7 +27,7 @@ Packs a folder of files (repos, docs, a book, images) into groups, inlines each 
 ## Install
 Personal (all projects):
 ```
-git clone <repo-url> ~/.claude/skills/efficient-claude
+git clone https://github.com/trungmartian/efficient-claude ~/.claude/skills/efficient-claude
 ```
 One project only: clone into `<project>/.claude/skills/efficient-claude`. Restart Claude Code.
 
