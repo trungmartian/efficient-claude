@@ -7,6 +7,9 @@ description: Bulk Claude template with trimmed input tokens. One-shot `claude -p
 
 Goal: minimal input tokens. Each session gets only the system prompt (`prompts/system.txt`: the task) plus one group of files inline, and answers in one turn. No tools, MCP, memory, slash commands, settings, history or prompt caching (by default). Many sessions run in parallel. The reply is saved unchanged, in whatever format `system.txt` asks.
 
+- **Claude Code only**: it does not work in Cowork or claude.ai.
+- **Send a few dozen pages per job, not close to a hundred**, so each prompt stays under 100k tokens, the limit of Haiku 5.5's promotional pricing (reference as of 2026-12-07; the promotion may change or end).
+
 ## Model policy (read first)
 - Default: `claude-haiku-5-5`, `--effort medium` (`DEFAULT_MODEL`/`DEFAULT_EFFORT` in `dispatch.py`).
 - **Never change model or effort yourself**, not even for retries or weak answers: it multiplies the cost of the whole run.
@@ -32,6 +35,7 @@ Goal: minimal input tokens. Each session gets only the system prompt (`prompts/s
    - **Size for the reply too**: it must fit Haiku's output limit. For reply ≈ input (translate, rewrite) use small limits, e.g. `GROUP_BYTES = PART_BYTES = 15_000`.
    - Each file wrapped in `<file-{random hex}>` so it can't fake its end tag. Ids `F01..` per group.
    - **Images** (png/jpg/jpeg/gif/webp): own groups (≤20 images, ≤10 MB, one repo). `prompt.jsonl` = one stream-json user message: per image a label `Image i1:` then the base64 image, then a note on the labels. No path in the label, so a numbered file name can't be mistaken for a number in the image; `ids.json` maps `i..` → path.
+   - **Many pages**: one file per page (`page-001.txt`/`.png`), a few dozen pages per job, never close to a hundred (`GROUP_FILES`/`GROUP_BYTES`, `IMAGE_GROUP_FILES`). `build` prints the largest estimated prompt (text bytes/`BYTES_PER_TOKEN` + `IMAGE_TOKENS` per image) and warns over `PROMPT_TOKENS_MAX` (100k); `status` prints the largest real input from `log.jsonl` and every run over it. Over: lower the limits, delete `jobs/`, rebuild. Correct `IMAGE_TOKENS` from a real `g001`.
    - Rebuild keeps groups with an accepted reply. After changing `REPOS` or size limits, delete `jobs/` first (group numbers would point at old replies).
 2. **`dispatch.py`**: one fresh `claude -p` per session (type × group), **up to `--parallel` at once (default 20)**, a thread pool with one process each. `--type <name>` runs one type.
    Flags: `--model claude-haiku-5-5 --effort medium --system-prompt <system.txt + type prompt + data line> --restricted --tools "" --permission-mode dontAsk --setting-sources "" --strict-mcp-config --disable-slash-commands --no-session-persistence --output-format json`; prompt on stdin; env `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 DISABLE_PROMPT_CACHING=1` (the latter dropped with `--cache`); timeout 900 s.
@@ -64,11 +68,11 @@ Goal: minimal input tokens. Each session gets only the system prompt (`prompts/s
 3. Write `prompts/system.txt` and, for several job types, `prompts/jobs/<type>.txt`.
 4. Run in background, never poll:
    ```
-   python run.py build     # then read jobs/g001/prompt.txt
+   python run.py build     # then read jobs/g001/prompt.txt; fix any job over PROMPT_TOKENS_MAX
    python run.py probe     # CLI version + baseline tokens
    python run.py g001      # inspect jobs/g001/<type>/out<OUT_EXT> first
    python run.py all       # every job not done; also saved to dispatch.out
    python run.py merge     # output/<type><OUT_EXT>
-   python run.py status    # groups done per type, cost, rejected replies
+   python run.py status    # groups done per type, cost, rejected replies, runs over PROMPT_TOKENS_MAX
    ```
 5. Record method, counts, cost and caveats in a short `INVESTIGATION_PLAN.md`.

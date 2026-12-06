@@ -47,6 +47,12 @@ GROUP_FILES = 30
 PART_BYTES = 80_000     # longer files are cut into slices, at a blank line where possible
 IMAGE_GROUP_FILES = 20          # over 20 images per request the API applies a stricter per-image size limit
 IMAGE_GROUP_BYTES = 10_000_000  # raw image bytes per job (base64 adds a third)
+# Prompt size per job. Many pages: one file (text or image) per page, a few dozen pages per job
+# (GROUP_FILES / IMAGE_GROUP_FILES), never close to a hundred. Build warns for any job whose
+# estimated prompt is over PROMPT_TOKENS_MAX; `run.py status` shows the real input tokens.
+PROMPT_TOKENS_MAX = 100_000  # Haiku 5.5 promotional pricing applies under this (as of 2026-12-07; may change)
+BYTES_PER_TOKEN = 3     # rough, on the safe side; non-English text takes more tokens per byte
+IMAGE_TOKENS = 1_600    # rough tokens per image; correct it from a real g001 run (`run.py status`)
 
 PROMPTS = HERE / "prompts"  # system.txt (required): the shared task and the reply format
 JOB_PROMPTS = PROMPTS / "jobs"  # optional: <type>.txt per job type, each run on every group
@@ -227,6 +233,15 @@ def write_job(job):
     return True
 
 
+def est_tokens(job):
+    """Rough prompt tokens of a job: system prompt + longest type prompt + its files."""
+    types = [len(p.read_bytes()) for p in JOB_PROMPTS.glob("*.txt")] if JOB_PROMPTS.is_dir() else []
+    prompts = len(prompt_text("system.txt").encode()) + max(types, default=0)
+    text = sum(it["bytes"] for it in job["items"] if not it.get("image"))
+    images = sum(bool(it.get("image")) for it in job["items"])
+    return (prompts + text) // BYTES_PER_TOKEN + images * IMAGE_TOKENS + 1_000  # + fixed CLI overhead
+
+
 def write_csv(path, fields, rows):
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
@@ -247,6 +262,14 @@ def main():
     print(f"{len(jobs)} groups: {len(items) - images} text files/slices ({text_bytes/1e6:.1f} MB), {images} images, "
           f"{made} group folders written (groups with accepted replies are kept); "
           f"job types: {', '.join(job_types())}")
+    est = {job["group"]: est_tokens(job) for job in jobs}
+    top = max(est, key=est.get)
+    print(f"largest estimated prompt: ~{est[top]:,} tokens ({top}); limit PROMPT_TOKENS_MAX = {PROMPT_TOKENS_MAX:,}")
+    over = [g for g in est if est[g] > PROMPT_TOKENS_MAX]
+    if over:
+        print(f"WARNING: {len(over)} groups estimated over the limit ({' '.join(over[:20])}"
+              f"{' ...' if len(over) > 20 else ''}): lower GROUP_BYTES / GROUP_FILES / IMAGE_GROUP_FILES, "
+              "delete jobs/ and rebuild")
 
 
 if __name__ == "__main__":

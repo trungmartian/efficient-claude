@@ -2,6 +2,9 @@
 
 A template for running Claude in bulk with fewer input tokens. It ships as the `efficient-claude` Claude Code **skill** (not a plugin).
 
+- **Claude Code only**: it does not work in Cowork or claude.ai.
+- **Send a few dozen pages per job, not close to a hundred**, so each prompt stays under 100k tokens, the limit of Haiku 5.5's promotional pricing (reference as of 2026-12-07; the promotion may change or end).
+
 ## How it cuts input tokens
 Every normal Claude session re-sends a large fixed prefix: tool descriptions, MCP servers, memory files, slash commands, settings. Each `claude -p` call here strips all of it:
 
@@ -22,6 +25,8 @@ Packs a folder of files (repos, docs, a book, images) into groups, inlines each 
 
 PDF or Word files: convert them first, depending on what you need. 1) Extract the text and send that (cheapest; layout is lost). 2) Rasterize each page to an image and send the images (keeps tables, figures and scans; costs more).
 
+Many pages (books, long PDFs): save one file per page (`page-001.txt` or `page-001.png`; files are read in natural order) so `build` spreads them over many jobs, a few dozen pages each: `GROUP_FILES`/`GROUP_BYTES` for text (default 30 files / 100 KB), `IMAGE_GROUP_FILES` for images (default 20). `build` prints the largest estimated prompt and warns about any job over `PROMPT_TOKENS_MAX` (100k); after `g001`, `status` shows the real input tokens. Over the limit: lower those settings, delete `jobs/`, rebuild.
+
 ## Requirements
 - Claude Code CLI on PATH, logged in, version 2.1.335 or newer (`claude --version`).
 - Python 3.8+, standard library only.
@@ -40,7 +45,7 @@ The prompts ship empty. In your copy of `template/`:
 |---|---|
 | Task + exact reply format, glossary (required) | `prompts/system.txt` |
 | Job types (optional): each runs on every file group, joined with `system.txt` | `prompts/jobs/<type>.txt` |
-| Reply file extension, optional reply check, job size | `OUT_EXT`, `check_reply()`, `GROUP_BYTES`/`PART_BYTES` in `build_jobs.py` |
+| Reply file extension, optional reply check, job size (pages per job) | `OUT_EXT`, `check_reply()`, `GROUP_BYTES`/`GROUP_FILES`/`PART_BYTES`/`IMAGE_GROUP_FILES`, `PROMPT_TOKENS_MAX` in `build_jobs.py` |
 
 Example (translating a book):
 ```
